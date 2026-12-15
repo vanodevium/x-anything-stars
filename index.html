@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>x-anything stars</title>
+<style>
+  :root { color-scheme:dark light; --text:#eef1ff; --muted:#a3abd0; --glass:rgba(255,255,255,.07); --edge:rgba(255,255,255,.16); --accent:#7ee8fa; --accent2:#c084fc; }
+  @media (prefers-color-scheme: light) {
+    :root { --text:#1b1f3b; --muted:#59608a; --glass:rgba(255,255,255,.6); --edge:rgba(255,255,255,.9); --accent:#0e7490; --accent2:#7c3aed; }
+    body { background-color:#eef0ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; font:16px/1.5 "Inter",system-ui,-apple-system,Segoe UI,sans-serif; color:var(--text); background-color:#0b0d1f;
+    background-image:radial-gradient(40rem 30rem at 10% 0%, rgba(126,232,250,.28), transparent 60%),
+                     radial-gradient(40rem 30rem at 95% 10%, rgba(192,132,252,.30), transparent 60%),
+                     radial-gradient(45rem 30rem at 50% 105%, rgba(251,113,133,.22), transparent 60%);
+    background-attachment:fixed; }
+  @media (max-width:820px) { .card { overflow-x:auto; } table { min-width:760px; } }
+  main { max-width:1100px; margin:0 auto; padding:64px 20px; }
+  h1 { margin:0; font-size:clamp(2.4rem,6vw,4rem); font-weight:800; letter-spacing:-.04em;
+    background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { margin:8px 0 32px; color:var(--muted); font-size:1.05rem; }
+  input { width:100%; padding:14px 22px; border:1px solid var(--edge); border-radius:99px; background:var(--glass); color:var(--text);
+    font:inherit; backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); margin-bottom:24px; }
+  input::placeholder { color:var(--muted); }
+  input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
+  .card { background:var(--glass); border:1px solid var(--edge); border-radius:24px; overflow:hidden;
+    backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  table { width:100%; border-collapse:separate; border-spacing:0; }
+  th, td { padding:14px 12px; text-align:left; vertical-align:top; }
+  td { border-top:1px solid var(--edge); }
+  th { font-size:.72rem; font-weight:600; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); cursor:pointer; user-select:none; white-space:nowrap; }
+  th:hover { color:var(--accent); }
+  td:first-child { overflow-wrap:anywhere; min-width:140px; }
+  td:nth-child(6) { min-width:110px; }
+  tbody tr:hover td { background:rgba(255,255,255,.06); }
+  td.num { white-space:nowrap; text-align:right; font-variant-numeric:tabular-nums; }
+  th.num { text-align:right; }
+  td.stars { font-weight:700; color:var(--accent); }
+  td.stars::before { content:"★ "; color:#fbbf24; }
+  a { color:var(--text); font-weight:700; text-decoration:none; border-bottom:1px solid var(--accent2); }
+  a:hover { color:var(--accent); border-color:var(--accent); }
+  td.desc { min-width:220px; color:var(--muted); font-size:.9rem; }
+  .badge { display:inline-block; padding:3px 12px; border-radius:16px; border:1px solid var(--edge); background:rgba(255,255,255,.08); font-size:.78rem; }
+  .msg { padding:48px; text-align:center; color:var(--muted); }
+  footer { margin-top:22px; text-align:center; color:var(--muted); font-size:.85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>x-anything</h1>
+  <p class="sub">Popular GitHub x-anything tools, ranked by stars.</p>
+  <input id="q" type="search" placeholder="Filter tools…" aria-label="Filter tools">
+  <div class="card"><div id="out" class="msg">Loading…</div></div>
+  <footer id="foot"></footer>
+</main>
+<script>
+const URL_README = "https://raw.githubusercontent.com/vanodevium/x-anything-stars/refs/heads/main/README.MD";
+const NUM = new Set([1, 2, 3]);
+let head = [], rows = [], sort = { col: 1, dir: -1 };
+
+const cells = line => line.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+
+function cellHtml(text, i) {
+  const m = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(text);
+  if (m) {
+    const a = document.createElement("a");
+    a.href = m[2]; a.textContent = m[1]; a.target = "_blank"; a.rel = "noopener";
+    return a;
+  }
+  if (i === 6) { const s = document.createElement("span"); s.className = "badge"; s.textContent = text; return s; }
+  return document.createTextNode(Number(text) >= 0 && NUM.has(i) ? Number(text).toLocaleString() : text);
+}
+
+function render() {
+  const q = document.getElementById("q").value.toLowerCase();
+  const shown = rows.filter(r => r.join(" ").toLowerCase().includes(q));
+  const { col, dir } = sort;
+  shown.sort((a, b) => NUM.has(col) ? dir * (a[col] - b[col])
+    : col === 5 ? dir * (Date.parse(a[col]) - Date.parse(b[col]))
+    : dir * a[col].localeCompare(b[col]));
+
+  const table = document.createElement("table");
+  const tr = table.createTHead().insertRow();
+  head.forEach((h, i) => {
+    const th = document.createElement("th");
+    th.textContent = h + (i === col ? (dir > 0 ? " ▲" : " ▼") : "");
+    if (NUM.has(i)) th.className = "num";
+    th.onclick = () => { sort = { col: i, dir: i === sort.col ? -dir : (i === 0 ? 1 : -1) }; render(); };
+    tr.append(th);
+  });
+  const body = table.createTBody();
+  for (const r of shown) {
+    const row = body.insertRow();
+    r.forEach((c, i) => {
+      const td = row.insertCell();
+      td.append(cellHtml(c, i));
+      if (NUM.has(i)) td.className = `num${i === 1 ? " stars" : ""}`;
+      if (i === 4) td.className = "desc";
+    });
+  }
+  const out = document.getElementById("out");
+  out.className = shown.length ? "" : "msg";
+  out.replaceChildren(shown.length ? table : "No matches.");
+}
+
+fetch(URL_README).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); }).then(md => {
+  const lines = md.split("\n");
+  const start = lines.findIndex(l => l.trim().startsWith("| Tool"));
+  if (start < 0) throw new Error("Table not found in README");
+  head = cells(lines[start]);
+  for (let i = start + 2; i < lines.length && lines[i].trim().startsWith("|"); i++) rows.push(cells(lines[i]));
+  const updated = /\*Last Update\*:\s*(.+)/.exec(md);
+  document.getElementById("foot").textContent = updated ? `Last update: ${updated[1]}` : "";
+  render();
+}).catch(e => { document.getElementById("out").textContent = `Could not load README: ${e.message}`; });
+
+document.getElementById("q").addEventListener("input", render);
+</script>
+</body>
+</html>
