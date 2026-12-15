@@ -1,0 +1,30 @@
+name: update stars
+
+on:
+  schedule:
+    - cron: "13,46 * * * *"
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: npm
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm ci
+          npm run build
+      - name: push force
+        run: |
+          git config user.email ${{ secrets.USER_EMAIL }}
+          git config user.name ${{ secrets.USER_NAME }}
+          git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git
+          git add README.MD
+          git diff --quiet && git diff --staged --quiet || (git commit --amend --no-edit; git push -u origin HEAD:main -f)
